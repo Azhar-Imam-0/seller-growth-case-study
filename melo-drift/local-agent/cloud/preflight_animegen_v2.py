@@ -3,10 +3,8 @@ import httpx
 
 TOKEN = os.environ.get("HF_TOKEN", "").strip()
 SPACES = [
-    ("aidealab/AnimeGen-I2V", "https://aidealab-animegen-i2v.hf.space"),
-    ("Asahina2K/animagine-xl-3.1", "https://asahina2k-animagine-xl-3-1.hf.space"),
+    ("prashantprakash28/LongCat-Video-Avatar-1.5-Demo", "https://prashantprakash28-longcat-video-avatar-1-5-demo.hf.space"),
 ]
-
 def main():
     if not TOKEN:
         raise SystemExit("BLOCKED: HF_TOKEN secret missing; no inference request sent.")
