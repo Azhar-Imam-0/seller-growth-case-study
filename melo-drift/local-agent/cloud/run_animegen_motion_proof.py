@@ -56,7 +56,7 @@ def main():
       "warped eyes, melted face, morphing, flicker, jitter, shaky camera, duplicate character, text, watermark, "
       "low detail, blurry face, chibi, cartoon comedy"
     )
-    client = Client(SPACE_ID, hf_token=TOKEN, verbose=True)
+    client = Client(SPACE_ID, verbose=True)
     result = client.predict(image=handle_file(str(ref)), prompt=prompt,
                             negative_prompt=negative, api_name="/generate_video")
     print("GRADIO_RESULT=" + repr(result), flush=True)
