@@ -1,0 +1,54 @@
+# Melo Drift V2 — Fast technical review
+Date: 2026-12-31
+Branch: melo-drift/local-video-agent
+Status: REVIEW COMPLETE — NO QUALIFIED FREE RENDER ROUTE CONFIRMED
+
+## Executive decision
+The previous pipeline must remain disabled. It is not capable of the requested direct-to-camera character performance and anime action quality. A new render should not be started yet: the available open models are promising, but their hardware requirements exceed the user's Intel Iris Xe laptop and no verified free hosted endpoint with sufficient quota has been established.
+
+## Candidate review
+
+### 1. AnimeGen I2V — best visual-style candidate, not executable under current hardware
+- Official model: https://huggingface.co/aidealab/AnimeGen-I2V
+- Anime-specialized image-to-video, based on Wan 2.2 I2V A14B, Apache-2.0.
+- Official card recommends RTX 4090 or higher. It also acknowledges identity drift, temporal flicker and complex-motion limitations.
+- Verdict: retain as quality reference/candidate only. Do not attempt local inference on the user's Iris Xe laptop. Public demo availability is not a guarantee of quota, uptime or 40-second throughput.
+
+### 2. LongCat-Video-Avatar 1.6 — strongest speaking-avatar candidate, not full anime action
+- Official code: https://github.com/meituan-longcat/LongCat-Video
+- Model card: https://huggingface.co/meituan-longcat/LongCat-Video-Avatar-1.6
+- MIT-licensed weights. Audio-driven image-to-video and improved speech mouth movement, facial expression and coordinated head/body motion.
+- Official example uses multi-GPU torchrun. It is an avatar/speaking-character system, not a general anime scene/action generator. Anime-style face compatibility is unverified.
+- Verdict: best candidate for a dedicated speaking-close-up proof, but no local run is feasible on current laptop; a free hosted GPU endpoint and quota must be verified before use.
+
+### 3. LTX-2.5 — broad synchronized audio/video candidate, compute-heavy
+- Official model: https://huggingface.co/Lightricks/LTX-2.5
+- Supports image/text/video-to-video and synchronized audio/video; model weights are 22B. Community license is free for commercial/production use under $10M annual revenue, subject to its terms.
+- Official LTX-Desktop reports minimum 9 GiB VRAM on supported Windows NVIDIA hardware and higher floors for other configurations; user's Iris Xe does not qualify.
+- Verdict: promising for integrated audio/video, but not an executable free route on current hardware and not proven to meet the desired anime aesthetic.
+
+### 4. MuseTalk — not selected as primary
+- Open-source lip-sync component. Face crop is 256x256; project documents identity-detail loss and single-frame jitter.
+- Anime stylized-face quality is unverified.
+- Verdict: fallback experiment only, not a production solution by itself.
+
+## Recommended architecture
+1. Use fixed approved character designs and a vertical storyboard.
+2. Generate motion only with reference-conditioned I2V; no independent text-only clips.
+3. Use LongCat Avatar 1.6 for an isolated speaking-face test if a legitimate free hosted GPU route can be established. Otherwise test MuseTalk as a limited fallback.
+4. Build suspense score and SFX independently; dialogue must remain diegetic and synchronized.
+5. Composite all shots on a native 720x1280 timeline.
+6. Run a 3–5 second proof clip first; visually inspect and listen before approving full render.
+
+## Hard blockers
+- No free hosted AnimeGen/LongCat/LTX endpoint with confirmed account access, quota and acceptable latency has been verified.
+- Current HF Self-Forcing Space is the retired text-only workflow and is not an acceptable substitute.
+- User has no local NVIDIA GPU; laptop has Intel Iris Xe and 16 GB system RAM.
+- ₹0 budget excludes paid inference, credits, subscriptions and API usage.
+- No PixVerse, TinyFish or image_gen.
+
+## Immediate next step
+Find a currently working, genuinely free hosted inference route for LongCat Avatar 1.6 (speaking close-up) and a separate anime I2V route. Verify public API/Space hardware, access, actual user quota, accepted portrait dimensions and artifact retrieval before submitting even one GPU job. If either is unavailable, report that as the blocker; do not fake a production start.
+
+## Acceptance gate
+A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible movement, synchronized Hindi dialogue from Arjun, a timed horror impact and audible suspense sound. Verify MP4 with ffprobe and inspect frames/audio. Full 40-second render is not approved until this proof passes.
