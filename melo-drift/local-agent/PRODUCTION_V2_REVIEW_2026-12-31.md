@@ -68,3 +68,12 @@ A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible moveme
 - Commits: `41933718cfe191ac430c4220cdaa1574d4e6d230` (preflight script), `af9094f74ff77e0ec52c686d9584d6f2547c878a` (workflow).
 - The GitHub connector has not yet returned a run for the workflow commit. Do not claim preflight passed until its logs are available.
 - The V2 production workflow remains paused. No GPU quota was spent by this preflight setup.
+
+
+## Verified preflight result — 2026-12-31
+- GitHub Actions run: https://github.com/Azhar-Imam-0/seller-growth-case-study/actions/runs/53004505036
+- Job completed successfully: authentication OK; AnimeGen Space stage RUNNING; hardware `zero-a10g`; Gradio 6.19.0; public `/generate_video` API discovered.
+- User ZeroGPU quota at preflight: 195.345709 GPU-seconds; reset at 2027-01-01 16:17:34 UTC.
+- No inference was submitted and no quota was consumed by the preflight.
+- The discovered AnimeGen Space endpoint takes an image, prompt and negative prompt. Its source caps the generation at 49 frames / 16 fps (~3.06 seconds), with a 120-second GPU decorator. The input aspect ratio is preserved within a 832×480 pixel area.
+- This confirms a usable anime-motion test endpoint, but does not solve character-reference creation or speaking lip-sync. A suitable first-frame source and independent visible-dialogue solution are still required before generation.
