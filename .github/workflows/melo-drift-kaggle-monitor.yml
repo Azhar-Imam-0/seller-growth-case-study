@@ -1,0 +1,82 @@
+name: Melo Drift — Kaggle Render Monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: melo-drift-kaggle-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Check Kaggle and collect completed render
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KERNEL_ID: azharofficial00/melo-drift-wan21-test
+    steps:
+      - name: Check Kaggle authorization
+        run: |
+          if [[ -z "$KAGGLE_API_TOKEN" ]]; then
+            echo "::error::KAGGLE_API_TOKEN is missing from repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+
+      - name: Check Kaggle execution status
+        id: state
+        shell: bash
+        run: |
+          set +e
+          status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+          code=$?
+          echo "$status"
+          if [[ $code -ne 0 ]]; then
+            echo "finished=false" >> "$GITHUB_OUTPUT"
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Kaggle status is not available yet; the next scheduled check will retry."
+          elif echo "$status" | grep -Eqi 'complete|success'; then
+            echo "finished=true" >> "$GITHUB_OUTPUT"
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+          elif echo "$status" | grep -Eqi 'error|failed|cancelled'; then
+            echo "finished=false" >> "$GITHUB_OUTPUT"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Kaggle reported a failed execution."
+          else
+            echo "finished=false" >> "$GITHUB_OUTPUT"
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Kaggle is still running. This monitor exits quickly; the next scheduled check will retry."
+          fi
+
+      - name: Stop on Kaggle execution failure
+        if: steps.state.outputs.failed == 'true'
+        run: exit 1
+
+      - name: Download completed Kaggle outputs
+        if: steps.state.outputs.finished == 'true'
+        run: |
+          mkdir -p artifacts
+          kaggle kernels output "$KERNEL_ID" -p artifacts
+          test -n "$(find artifacts -type f -print -quit)" || { echo "No output files were returned by Kaggle."; exit 1; }
+
+      - name: Preserve completed render
+        if: steps.state.outputs.finished == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: melo-drift-kaggle-output
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
