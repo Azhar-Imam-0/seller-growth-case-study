@@ -22,8 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KERNEL_ID: azharofficial00/melo-drift-wan21-test
     steps:
       - name: Check out dedicated Melo Drift branch
@@ -35,8 +34,8 @@ jobs:
         id: auth
         shell: bash
         run: |
-          if [[ -z "$KAGGLE_USERNAME" || -z "$KAGGLE_KEY" ]]; then
-            echo "::notice::Kaggle credentials are not configured. Add KAGGLE_USERNAME and KAGGLE_KEY under repository Settings → Secrets and variables → Actions, then push a change to melo-drift/local-agent or run this workflow manually."
+          if [[ -z "$KAGGLE_API_TOKEN" ]]; then
+            echo "::notice::Kaggle credentials are not configured. Add KAGGLE_API_TOKEN under repository Settings → Secrets and variables → Actions, then push a change to melo-drift/local-agent or run this workflow manually."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
