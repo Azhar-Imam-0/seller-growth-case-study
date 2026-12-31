@@ -108,21 +108,42 @@ def extract_stream_url(payload):
     return urljoin(SPACE_URL + "/", url)
 
 def download_combined_stream(stream_url):
-    # Gradio exposes a playlist-file route that combines all stream segments
-    # server-side. This avoids the previous missing-local-segment failure.
-    if not stream_url.endswith("playlist.m3u8"):
-        fail("Unexpected Gradio stream URL: " + stream_url)
-    combined_url = stream_url[:-len("playlist.m3u8")] + "playlist-file"
-    print("Retrieving server-combined stream:", combined_url, flush=True)
-    with httpx.stream("GET", combined_url, timeout=httpx.Timeout(300.0, connect=60.0), follow_redirects=True) as response:
-        response.raise_for_status()
-        with RAW.open("wb") as output:
-            for chunk in response.iter_bytes():
-                if chunk:
-                    output.write(chunk)
-    if not RAW.is_file() or RAW.stat().st_size < 10000:
-        fail("Gradio playlist-file endpoint returned an empty or tiny stream.")
-    print("Downloaded combined stream bytes:", RAW.stat().st_size, flush=True)
+    # IMPORTANT: do not use Gradio's local playlist download or the
+    # undocumented playlist-file route. Both caused missing-segment/500
+    # failures. FFmpeg's HLS demuxer reads the remote playlist and fetches
+    # every relative segment from the same live Gradio stream URL.
+    print("Reading live HLS playlist directly with FFmpeg:", stream_url, flush=True)
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
+        "-user_agent", "Mozilla/5.0 MeloDrift/1.0",
+        "-protocol_whitelist", "file,http,https,tcp,tls,crypto,data",
+        "-allowed_extensions", "ALL",
+        "-i", stream_url,
+        "-map", "0:v:0", "-map", "0:a?",
+        "-c", "copy", "-bsf:a", "aac_adtstoasc",
+        "-movflags", "+faststart", str(TARGET),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        print("Direct HLS remux failed:", (result.stderr or "")[-5000:], flush=True)
+        # Fallback: let FFmpeg read the playlist as a normal HLS input and
+        # re-encode video only; this also avoids relying on Gradio file routes.
+        fallback = [
+            "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
+            "-user_agent", "Mozilla/5.0 MeloDrift/1.0",
+            "-protocol_whitelist", "file,http,https,tcp,tls,crypto,data",
+            "-allowed_extensions", "ALL",
+            "-i", stream_url,
+            "-map", "0:v:0", "-map", "0:a?",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+            "-pix_fmt", "yuv420p", "-c:a", "aac",
+            "-movflags", "+faststart", str(TARGET),
+        ]
+        retry = subprocess.run(fallback, capture_output=True, text=True)
+        if retry.returncode != 0:
+            fail("FFmpeg could not fetch the remote HLS playlist and its segments: " + (retry.stderr or "")[-5000:])
+    if not TARGET.is_file() or TARGET.stat().st_size < 10000:
+        fail("Remote HLS fetch completed without a valid-size MP4.")
 
 def make_mp4():
     command = [
