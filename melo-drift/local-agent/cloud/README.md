@@ -1,27 +1,32 @@
 # Melo Drift Cloud Video Runner
 
-This folder adds a cloud-render path to the local agent. The laptop is only the control/review device; model inference runs in a hosted notebook GPU.
+This folder contains the first short-shot GPU render test. GitHub is the code/control centre; Kaggle performs inference on its hosted GPU. The laptop is used only for review.
 
-## Free-tier reality
+## Automated submission
 
-- Kaggle documents free GPU notebook access, with quotas and availability limits. The currently published documentation describes up to 30 GPU hours per week (may vary), and notebook sessions have a maximum runtime. A GPU may be queued or unavailable.
-- Google Colab free GPU access is not guaranteed; limits, GPU type and runtime duration vary dynamically.
-- Hugging Face ZeroGPU free quota is only minutes per day, so it is not a practical renderer for full episodes.
-- Therefore this design uses Kaggle as the first test backend. It is **not** an always-on or guaranteed free GPU server.
+The dedicated branch `melo-drift/local-video-agent` has a GitHub Actions workflow at `.github/workflows/melo-drift-kaggle.yml`. When code in this agent folder changes, it validates the notebook, submits it with the Kaggle CLI, monitors the kernel, and stores returned files as a GitHub Actions artifact.
+
+One-time authorization is required because Kaggle must know which account is allowed to run the notebook:
+
+1. In Kaggle, create an API token from your account settings.
+2. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
+3. Add two repository secrets: `KAGGLE_USERNAME` (your Kaggle username) and `KAGGLE_KEY` (the API key value).
+4. Never paste the API key into a chat, notebook, source file, or commit.
+
+If those secrets are absent, the workflow exits cleanly without submitting anything. Once configured, the next push to this dedicated branch will start the render. The workflow can also be started from the Actions tab.
 
 ## First test
 
-1. Open the notebook in this folder on GitHub and download it, or upload it to Kaggle Notebooks.
-2. In Kaggle, open Notebook Settings and set **Accelerator = GPU**. Internet must be enabled for the first model download.
-3. Run all cells. The notebook reports the assigned GPU and attempts one 33-frame, 480p Wan2.1 T2V-1.3B test shot.
-4. Download `melo_drift_test.mp4` from the notebook Output panel and review it before building a multi-shot episode.
+- Notebook: `kaggle_wan21_test.ipynb`
+- Model: Wan2.1 T2V-1.3B via Diffusers
+- Output: one 33-frame, 480p test shot
+- GPU and internet are requested in `kernel-metadata.json`.
 
-The notebook uses Wan2.1 T2V-1.3B via Diffusers with CPU offload. The model card reports 8.19 GB VRAM for the 1.3B model, but actual memory/runtime depends on the assigned GPU, library versions and settings. If the Kaggle GPU is incompatible or runs out of memory, stop; do not switch to paid compute.
+The notebook checks CUDA and reports the assigned GPU/VRAM before loading the model. Kaggle controls free GPU availability, quotas and session limits; success is not guaranteed. The model download and inference may take a while. The first render is only a compatibility and visual-quality test, not a completed episode.
 
-## Important boundaries
+## Boundaries
 
-- No billing or paid API is required by these files.
-- No automatic publishing is enabled.
-- No PixVerse, TinyFish, stock-video montage, or third-party paid generation API is used.
-- Kaggle may change free-tier limits and availability. A stopped session may need to be restarted; save outputs before the session ends.
-- The first notebook is a compatibility and quality test, not a completed production pipeline. Multi-shot continuity, narration, sound design, subtitles, editing and cloud persistence are subsequent stages.
+- No paid generation API, billing setup, or recurring service is introduced.
+- No automatic publishing is enabled. The clip must be reviewed and approved first.
+- No PixVerse, TinyFish, stock-video montage, or paid third-party generation service is used.
+- Outputs are retained as a GitHub Actions artifact for seven days; download/review them before expiry.
