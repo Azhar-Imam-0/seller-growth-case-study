@@ -1,11 +1,11 @@
-name: Melo Drift Hugging Face video test
+name: Melo Drift — 40-second horror production
 
 on:
   push:
     branches:
       - melo-drift/local-video-agent
     paths:
-      - "melo-drift/local-agent/cloud/huggingface_self_forcing_test.py"
+      - "melo-drift/local-agent/cloud/produce_last_passenger_40s.py"
       - ".github/workflows/melo-drift-hf-test.yml"
   workflow_dispatch:
 
@@ -13,13 +13,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: melo-drift-hf-test
+  group: melo-drift-hf-production
   cancel-in-progress: true
 
 jobs:
-  generate:
+  produce:
+    name: Generate 8 connected shots and mix Hindi horror audio
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Checkout dedicated Melo Drift branch
         uses: actions/checkout@v4
@@ -31,21 +32,30 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Install client and media tools
+      - name: Install free tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install gradio_client
+          python -m pip install httpx edge-tts
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
-      - name: Submit one Self-Forcing anime test
-        run: python melo-drift/local-agent/cloud/huggingface_self_forcing_test.py
+      - name: Generate eight connected anime horror shots, Hindi narration and original sound design
+        run: python melo-drift/local-agent/cloud/produce_last_passenger_40s.py
 
-      - name: Upload verified MP4
+      - name: Upload completed 40-second MP4
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: melo-drift-huggingface-test
-          path: output/melo_drift_hf_test.mp4
+          name: melo-drift-last-passenger-40s
+          path: output/melo_drift_last_passenger_40s.mp4
           if-no-files-found: error
           retention-days: 7
+
+      - name: Preserve diagnostic files if production fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: melo-drift-production-diagnostics
+          path: output/melo_drift_last_passenger/
+          if-no-files-found: ignore
+          retention-days: 3
