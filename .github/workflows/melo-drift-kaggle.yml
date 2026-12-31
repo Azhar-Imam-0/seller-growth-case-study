@@ -1,0 +1,113 @@
+name: Melo Drift — Kaggle GPU Render
+
+on:
+  push:
+    branches:
+      - melo-drift/local-video-agent
+    paths:
+      - "melo-drift/local-agent/**"
+      - ".github/workflows/melo-drift-kaggle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: melo-drift-kaggle-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Submit and monitor Kaggle notebook
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KERNEL_ID: azharofficial00/melo-drift-wan21-test
+    steps:
+      - name: Check out dedicated Melo Drift branch
+        uses: actions/checkout@v4
+        with:
+          ref: melo-drift/local-video-agent
+
+      - name: Check Kaggle authorization
+        id: auth
+        shell: bash
+        run: |
+          if [[ -z "$KAGGLE_USERNAME" || -z "$KAGGLE_KEY" ]]; then
+            echo "::notice::Kaggle credentials are not configured. Add KAGGLE_USERNAME and KAGGLE_KEY under repository Settings → Secrets and variables → Actions, then push a change to melo-drift/local-agent or run this workflow manually."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.auth.outputs.ready == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        if: steps.auth.outputs.ready == 'true'
+        run: python -m pip install --upgrade kaggle
+
+      - name: Validate notebook and metadata
+        if: steps.auth.outputs.ready == 'true'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          folder = Path("melo-drift/local-agent/cloud")
+          notebook = json.loads((folder / "kaggle_wan21_test.ipynb").read_text())
+          metadata = json.loads((folder / "kernel-metadata.json").read_text())
+          assert notebook.get("nbformat") == 4, "Invalid notebook format"
+          assert metadata["code_file"] == "kaggle_wan21_test.ipynb"
+          assert metadata["id"] == "azharofficial00/melo-drift-wan21-test"
+          print("Notebook JSON and Kaggle metadata are valid.")
+          PY
+
+      - name: Submit notebook to Kaggle
+        if: steps.auth.outputs.ready == 'true'
+        working-directory: melo-drift/local-agent/cloud
+        run: kaggle kernels push -p .
+
+      - name: Wait for Kaggle execution
+        if: steps.auth.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set +e
+          for attempt in $(seq 1 70); do
+            status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+            code=$?
+            echo "$status"
+            if [[ $code -ne 0 ]]; then
+              echo "::warning::Could not read Kaggle status yet (attempt $attempt/70)."
+            elif echo "$status" | grep -Eqi 'complete|success'; then
+              echo "Kaggle notebook completed."
+              exit 0
+            elif echo "$status" | grep -Eqi 'error|failed|cancelled'; then
+              echo "::error::Kaggle notebook reported a failure."
+              exit 1
+            fi
+            sleep 300
+          done
+          echo "::error::Timed out waiting for Kaggle after 350 minutes."
+          exit 1
+
+      - name: Download Kaggle outputs
+        if: steps.auth.outputs.ready == 'true'
+        run: |
+          mkdir -p artifacts
+          kaggle kernels output "$KERNEL_ID" -p artifacts
+          test -n "$(find artifacts -type f -print -quit)" || { echo "No output files were returned by Kaggle."; exit 1; }
+
+      - name: Preserve render as workflow artifact
+        if: always() && steps.auth.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: melo-drift-kaggle-output
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
