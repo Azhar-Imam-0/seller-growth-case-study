@@ -120,7 +120,7 @@ def download_combined_stream(stream_url):
         "-allowed_extensions", "ALL",
         "-i", stream_url,
         "-map", "0:v:0", "-map", "0:a?",
-        "-c", "copy", "-bsf:a", "aac_adtstoasc",
+        "-c", "copy",
         "-movflags", "+faststart", str(TARGET),
     ]
     result = subprocess.run(command, capture_output=True, text=True)
