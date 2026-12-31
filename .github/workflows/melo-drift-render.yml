@@ -2,10 +2,6 @@ name: Melo Drift — Render The Lost Frequency
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "melo-drift/**"
-      - ".github/workflows/melo-drift-render.yml"
 
 permissions:
   contents: read
