@@ -144,7 +144,7 @@ def assemble(shots):
     sfx = ROOT/"sfx.wav"
     final = Path("output/melo_drift_last_passenger_40s.mp4")
     run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(silent),"-i",str(voice),"-i",str(score),"-i",str(sfx),
-         "-filter_complex","[1:a]volume=1.35,adelay=500|500[v];[2:a]volume=0.72[ m];[3:a]volume=0.95[f];[v][ m][f]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.92[a]",
+         "-filter_complex","[1:a]volume=1.35,adelay=500|500[v];[2:a]volume=0.72[m];[3:a]volume=0.95[f];[v][m][f]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.92[a]",
          "-map","0:v:0","-map","[a]","-t","40","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",str(final)],
         "mix narration, score and SFX")
     probe = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",str(final)],
