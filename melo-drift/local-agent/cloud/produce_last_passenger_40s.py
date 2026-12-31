@@ -213,7 +213,7 @@ def make_voice():
             "तभी पीछे से किसी बच्चे ने फुसफुसाया... ड्राइवर साहब, मेरी सीट तो आपके पीछे है। "
             "अरुण ने आईने में देखा। ड्राइवर की सीट खाली थी। लेकिन वह खुद वहीं बैठा था।")
     run([sys.executable,"-m","pip","install","-q","edge-tts"],"install Hindi voice")
-    run([sys.executable,"-m","edge_tts","--voice","hi-IN-SwaraNeural","--rate","-8%","--text",text,
+    run([sys.executable,"-m","edge_tts","--voice","hi-IN-SwaraNeural","--rate=-8%","--text",text,
          "--write-media",str(ROOT/"narration.mp3")],"Hindi neural narration")
 
 def assemble(shots):
