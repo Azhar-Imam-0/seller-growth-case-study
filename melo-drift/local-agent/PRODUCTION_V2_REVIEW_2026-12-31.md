@@ -1,7 +1,7 @@
 # Melo Drift V2 — Fast technical review
 Date: 2026-12-31
 Branch: melo-drift/local-video-agent
-Status: REVIEW COMPLETE — NO QUALIFIED FREE RENDER ROUTE CONFIRMED
+Status: ANIMEGEN ANIMATION CANDIDATE FOUND; SPEAKING-CHARACTER ROUTE STILL UNVERIFIED
 
 ## Executive decision
 The previous pipeline must remain disabled. It is not capable of the requested direct-to-camera character performance and anime action quality. A new render should not be started yet: the available open models are promising, but their hardware requirements exceed the user's Intel Iris Xe laptop and no verified free hosted endpoint with sufficient quota has been established.
@@ -14,7 +14,15 @@ The previous pipeline must remain disabled. It is not capable of the requested d
 - Official card recommends RTX 4090 or higher. It also acknowledges identity drift, temporal flicker and complex-motion limitations.
 - Verdict: retain as quality reference/candidate only. Do not attempt local inference on the user's Iris Xe laptop. Public demo availability is not a guarantee of quota, uptime or 40-second throughput.
 
-### 2. LongCat-Video-Avatar 1.6 — strongest speaking-avatar candidate, not full anime action
+#### 1A. Public AnimeGen I2V ZeroGPU Space — candidate for first motion test
+- Space: https://huggingface.co/spaces/aidealab/AnimeGen-I2V
+- The live Space page currently reports "Running on Zero". Its public app source uses `@spaces.GPU(duration=120)`, accepts an input image plus positive/negative prompts, and emits 49 frames at 16 fps (about 3.06 seconds).
+- It preserves the uploaded image aspect ratio while resizing to a maximum pixel area of 832×480; a portrait source remains portrait, though the generated dimensions are substantially below 720×1280 and need portrait QA/upscaling.
+- It uses AnimeGen I2V / Wan 2.2 I2V A14B with four inference steps and CPU offload. The model card itself warns about identity drift, flicker, and complex-motion limitations.
+- Verdict: this is the first viable zero-cost hosted candidate for a *short image-conditioned anime motion proof*. It is not a full production pipeline and cannot create the required on-screen speaking dialogue. The public API and user's remaining quota must pass the new no-inference preflight before submitting.
+- Source: official Space app.py and model card.
+
+## 2. LongCat-Video-Avatar 1.6 — strongest speaking-avatar candidate, not full anime action
 - Official code: https://github.com/meituan-longcat/LongCat-Video
 - Model card: https://huggingface.co/meituan-longcat/LongCat-Video-Avatar-1.6
 - MIT-licensed weights. Audio-driven image-to-video and improved speech mouth movement, facial expression and coordinated head/body motion.
@@ -52,3 +60,11 @@ Find a currently working, genuinely free hosted inference route for LongCat Avat
 
 ## Acceptance gate
 A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible movement, synchronized Hindi dialogue from Arjun, a timed horror impact and audible suspense sound. Verify MP4 with ffprobe and inspect frames/audio. Full 40-second render is not approved until this proof passes.
+
+
+## 2026-12-31 execution update
+- Added `cloud/preflight_animegen_v2.py` and workflow `.github/workflows/melo-drift-v2-preflight.yml`.
+- This workflow only checks Hugging Face authentication, Space runtime state, Gradio API schema and the user's ZeroGPU quota. It makes no GPU inference request.
+- Commits: `41933718cfe191ac430c4220cdaa1574d4e6d230` (preflight script), `af9094f74ff77e0ec52c686d9584d6f2547c878a` (workflow).
+- The GitHub connector has not yet returned a run for the workflow commit. Do not claim preflight passed until its logs are available.
+- The V2 production workflow remains paused. No GPU quota was spent by this preflight setup.
