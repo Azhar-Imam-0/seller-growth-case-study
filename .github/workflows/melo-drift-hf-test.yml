@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: melo-drift-hf-production
@@ -47,6 +48,23 @@ jobs:
           key: melo-drift-shots-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             melo-drift-shots-
+
+      - name: Recover the three verified clips from the previous failed run
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: melo-drift-production-diagnostics
+          run-id: 52995430391
+          github-token: ${{ github.token }}
+          path: output/previous_melo_drift_diagnostics
+
+      - name: Seed missing shots from the previous run without overwriting cached clips
+        if: always()
+        run: |
+          mkdir -p output/melo_drift_last_passenger/shots
+          if [ -d output/previous_melo_drift_diagnostics/shots ]; then
+            cp -n output/previous_melo_drift_diagnostics/shots/shot_*.mp4 output/melo_drift_last_passenger/shots/ 2>/dev/null || true
+          fi
 
       - name: Generate eight connected anime horror shots, Hindi narration and original sound design
         env:
