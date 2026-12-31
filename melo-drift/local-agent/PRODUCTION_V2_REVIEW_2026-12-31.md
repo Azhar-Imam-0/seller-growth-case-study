@@ -77,3 +77,25 @@ A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible moveme
 - No inference was submitted and no quota was consumed by the preflight.
 - The discovered AnimeGen Space endpoint takes an image, prompt and negative prompt. Its source caps the generation at 49 frames / 16 fps (~3.06 seconds), with a 120-second GPU decorator. The input aspect ratio is preserved within a 832×480 pixel area.
 - This confirms a usable anime-motion test endpoint, but does not solve character-reference creation or speaking lip-sync. A suitable first-frame source and independent visible-dialogue solution are still required before generation.
+
+
+## Live inference failures — 2026-12-31
+### AnimeGen I2V
+- Two direct requests were accepted by the public Gradio API but the ZeroGPU worker returned errors before a video was produced.
+- The first returned a generic `Exception`; the second returned `AuthenticationError`.
+- Inspection of the public Space source shows its inference path calls `copyright_classifier.py`, which invokes the external OpenAI Responses API using `OPENAI_API_KEY` and `INST` Space secrets. This is an external dependency not controlled by this project and is a plausible cause of the server-side AuthenticationError. Do not spend more quota on this Space unless the owner fixes its secrets.
+- The image upload and portrait reference preparation succeeded. No AnimeGen MP4 was returned.
+
+### LongCat Avatar 1.5 public ZeroGPU Space
+- Candidate: https://huggingface.co/spaces/prashantprakash28/LongCat-Video-Avatar-1.5-Demo
+- Preflight passed: public `/generate_avatar` API found, `480p` supported, free-tier GPU reservation configured for 128 effective seconds.
+- The male Hindi speech file was successfully generated with `hi-IN-MadhurNeural`; Arjun's portrait and WAV both uploaded; API returned an event ID.
+- The Space emitted heartbeat events, then `event: error / data: null`. No MP4 was returned.
+- Run: https://github.com/Azhar-Imam-0/seller-growth-case-study/actions/runs/53006379725
+- Quota after failure: 117.110517 GPU-seconds. Reset reported for 2027-01-01 16:17:34 UTC.
+- No more inference attempts are approved against this Space until a new route is independently verified. Do not interpret the workflow's initial acceptance or event ID as a successful render.
+
+## Current decision
+- No V2 animation or lip-sync proof has passed. The earlier 40-second landscape video remains rejected.
+- Preserve the ₹0 constraint and the 9:16 / direct-to-camera / male Hindi speech requirements.
+- Pause GPU inference until a new public endpoint is verified to return a test video with the current free quota and without undocumented external secrets.
