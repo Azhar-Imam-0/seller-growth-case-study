@@ -47,15 +47,14 @@ def main():
          "crop=405:720:438:0,scale=576:1024:flags=lanczos",str(ref)])
 
     prompt = (
-      "Japanese 2D anime horror animation, preserve the exact same young Indian male bus driver "
-      "from the reference image: short black hair, dark olive green zip jacket, same face and proportions. "
-      "Tight cinematic portrait close-up inside a night bus in heavy rain. He suddenly hears a wet whisper "
-      "behind him; his eyes snap sharply toward the rear-view mirror, pupils contract, eyebrows lift with "
-      "genuine terror, breath catches, jaw trembles, shoulders tense. A cold lightning flash briefly reveals "
-      "a child-shaped silhouette reflected behind his shoulder, then darkness returns. Slow deliberate camera "
-      "push-in, subtle natural head movement and blinking, rain crawling down glass, deep blue-black shadows, "
-      "high-end hand-drawn Japanese anime film aesthetic, detailed expressive face, coherent continuous motion, "
-      "stable identity, no cuts, no morphing, no flicker, no subtitles, no text."
+      "A young Indian night-bus driver with short black hair and a dark olive jacket sits inside "
+      "a bus at night during heavy rain. Keep his face, hairstyle and clothes identical to the reference. "
+      "In one continuous close shot, he suddenly hears a sound behind him, turns his head toward the "
+      "rear-view mirror, his eyes widen and his jaw tightens. A pale face in a yellow raincoat appears "
+      "for one brief instant in the mirror behind him, then vanishes. Rain slides down the glass, a cold "
+      "flash of lightning illuminates the cabin, the camera slowly pushes closer to his frightened face. "
+      "Natural subtle movement, expressive eyes, stable character design, coherent motion, dark cinematic "
+      "lighting, no cuts, no transformation, no flicker, no text."
     )
     negative = (
       "3d, cgi, photorealistic, different person, face change, identity drift, extra limbs, deformed hands, "
