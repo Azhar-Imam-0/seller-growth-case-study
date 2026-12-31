@@ -1,0 +1,51 @@
+name: Melo Drift Hugging Face video test
+
+on:
+  push:
+    branches:
+      - melo-drift/local-video-agent
+    paths:
+      - "melo-drift/local-agent/cloud/huggingface_self_forcing_test.py"
+      - ".github/workflows/melo-drift-hf-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: melo-drift-hf-test
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout dedicated Melo Drift branch
+        uses: actions/checkout@v4
+        with:
+          ref: melo-drift/local-video-agent
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install client and media tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install gradio_client
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Submit one Self-Forcing anime test
+        run: python melo-drift/local-agent/cloud/huggingface_self_forcing_test.py
+
+      - name: Upload verified MP4
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: melo-drift-huggingface-test
+          path: output/melo_drift_hf_test.mp4
+          if-no-files-found: error
+          retention-days: 7
