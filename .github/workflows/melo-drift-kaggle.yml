@@ -5,7 +5,8 @@ on:
     branches:
       - melo-drift/local-video-agent
     paths:
-      - "melo-drift/local-agent/**"
+      - "melo-drift/local-agent/cloud/kaggle_wan21_test.ipynb"
+      - "melo-drift/local-agent/cloud/kernel-metadata.json"
       - ".github/workflows/melo-drift-kaggle.yml"
   workflow_dispatch:
 
