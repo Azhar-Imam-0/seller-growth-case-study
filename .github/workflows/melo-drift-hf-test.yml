@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   produce:
+    if: false # Paused until portrait framing and audio are quality-checked; prevents GPU spend.
     name: Generate 8 connected shots and mix Hindi horror audio
     runs-on: ubuntu-latest
     timeout-minutes: 60
