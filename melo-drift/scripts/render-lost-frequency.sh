@@ -62,6 +62,21 @@ ffmpeg -hide_banner -loglevel error -y \
   -filter_complex "[0:a]lowpass=f=420,volume=0.10[a0];[1:a]volume=0.13[a1];[2:a]adelay=700|700,volume=1.0[a2];[3:a]adelay=17000|17000,volume=0.75[a3];[a0][a1][a2][a3]amix=inputs=4:duration=longest:normalize=0,alimiter=limit=0.92[a]" \
   -map "[a]" -t 55 -c:a aac -b:a 192k "$WORK/soundtrack.m4a"
 
+# Keep Pexels attribution with every rendered export. Contributor names are not
+# exposed by the direct-download endpoint, so credit the library and link each source.
+cat > "$OUT/the-lost-frequency-credits.txt" <<'CREDITS'
+Footage provided by Pexels: https://www.pexels.com/
+Source clips used:
+- https://www.pexels.com/video/11999579/
+- https://www.pexels.com/video/38868674/
+- https://www.pexels.com/video/15019286/
+- https://www.pexels.com/video/15365457/
+- https://www.pexels.com/video/8319645/
+
+This is a live-action Pexels-footage technical preview, not an anime production.
+No footage is represented as original animation. No YouTube upload is performed.
+CREDITS
+
 # The montage is Pexels live-action footage, not generated anime. This workflow
 # intentionally does not claim otherwise and does not upload to YouTube.
 ffmpeg -hide_banner -loglevel error -y -i "$WORK/picture.mp4" -i "$WORK/soundtrack.m4a" \
