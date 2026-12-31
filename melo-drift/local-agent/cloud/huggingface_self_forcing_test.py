@@ -146,16 +146,9 @@ def download_combined_stream(stream_url):
         fail("Remote HLS fetch completed without a valid-size MP4.")
 
 def make_mp4():
-    command = [
-        "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
-        "-i", str(RAW), "-map", "0:v:0", "-map", "0:a?",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
-        str(TARGET),
-    ]
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode:
-        fail("FFmpeg could not convert the combined stream: " + (result.stderr or "")[-4000:])
+    # The preceding FFmpeg HLS step already wrote the MP4. Only validate it here.
+    if not TARGET.is_file() or TARGET.stat().st_size < 10000:
+        fail("MP4 is missing or too small after HLS assembly.")
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_name,width,height", "-of", "json", str(TARGET)],
         capture_output=True, text=True,
@@ -164,7 +157,7 @@ def make_mp4():
         fail("ffprobe could not read the generated MP4: " + probe.stderr[-2000:])
     metadata = json.loads(probe.stdout)
     duration = float(metadata.get("format", {}).get("duration", 0))
-    if duration <= 0 or TARGET.stat().st_size < 10000:
+    if duration <= 0:
         fail("MP4 validation failed: " + repr(metadata))
     print("VERIFIED_MP4", json.dumps(metadata), flush=True)
     print(f"SUCCESS: {TARGET} ({TARGET.stat().st_size} bytes)", flush=True)
