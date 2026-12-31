@@ -49,7 +49,7 @@ jobs:
           restore-keys: |
             melo-drift-shots-
 
-      - name: Recover the three verified clips from the previous failed run
+      - name: Recover the three verified clips from the previous run
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -68,7 +68,7 @@ jobs:
 
       - name: Generate eight connected anime horror shots, Hindi narration and original sound design
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.AI_YOUTUBE_VIDEO_GENERATION }}
         run: python melo-drift/local-agent/cloud/produce_last_passenger_40s.py
 
       - name: Save completed and partial shots for resume
