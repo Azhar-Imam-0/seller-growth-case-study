@@ -31,10 +31,12 @@ jobs:
       - name: Render short
         run: bash melo-drift/scripts/render-lost-frequency.sh
 
-      - name: Upload MP4 artifact
+      - name: Upload MP4 and attribution artifact
         uses: actions/upload-artifact@v4
         with:
           name: the-lost-frequency-pexels-cut
-          path: melo-drift/output/the-lost-frequency-pexels-cut.mp4
+          path: |
+            melo-drift/output/the-lost-frequency-pexels-cut.mp4
+            melo-drift/output/the-lost-frequency-credits.txt
           if-no-files-found: error
           retention-days: 7
