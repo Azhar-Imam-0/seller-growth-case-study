@@ -10,6 +10,7 @@ SPACE_ID = "aidealab/AnimeGen-I2V"
 TOKEN = os.environ["HF_TOKEN"]
 GH_TOKEN = os.environ["GITHUB_TOKEN"]
 OUT = Path("proof")
+print("V2_MOTION_PROOF_PIPELINE=portrait-reference-conditioned-single-shot", flush=True)
 OUT.mkdir(exist_ok=True)
 
 def run(cmd):
