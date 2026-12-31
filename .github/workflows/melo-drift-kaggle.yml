@@ -14,13 +14,13 @@ permissions:
 
 concurrency:
   group: melo-drift-kaggle-render
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   render:
     name: Submit and monitor Kaggle notebook
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 15
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KERNEL_ID: azharofficial00/melo-drift-wan21-test
@@ -72,17 +72,18 @@ jobs:
         working-directory: melo-drift/local-agent/cloud
         run: kaggle kernels push -p .
 
-      - name: Wait for Kaggle execution
+      - name: Wait for Kaggle execution (10-minute hard limit)
         if: steps.auth.outputs.ready == 'true'
         shell: bash
         run: |
           set +e
-          for attempt in $(seq 1 70); do
+          for attempt in $(seq 1 20); do
+            echo "Kaggle status check $attempt/20 at $(date -u +%H:%M:%S UTC)"
             status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
             code=$?
             echo "$status"
             if [[ $code -ne 0 ]]; then
-              echo "::warning::Could not read Kaggle status yet (attempt $attempt/70)."
+              echo "::warning::Could not read Kaggle status (attempt $attempt/20)."
             elif echo "$status" | grep -Eqi 'complete|success'; then
               echo "Kaggle notebook completed."
               exit 0
@@ -90,9 +91,9 @@ jobs:
               echo "::error::Kaggle notebook reported a failure."
               exit 1
             fi
-            sleep 300
+            sleep 30
           done
-          echo "::error::Timed out waiting for Kaggle after 350 minutes."
+          echo "::error::Kaggle did not finish within the 10-minute execution window. Stop here instead of waiting hours."
           exit 1
 
       - name: Download Kaggle outputs
