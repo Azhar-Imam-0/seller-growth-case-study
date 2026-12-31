@@ -10,7 +10,7 @@ One-time authorization is required because Kaggle must know which account is all
 
 1. In Kaggle, create an API token from your account settings.
 2. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
-3. Add two repository secrets: `KAGGLE_USERNAME` (your Kaggle username) and `KAGGLE_KEY` (the API key value).
+3. Add one repository secret named `KAGGLE_API_TOKEN` and paste the personal API token value.
 4. Never paste the API key into a chat, notebook, source file, or commit.
 
 If those secrets are absent, the workflow exits cleanly without submitting anything. Once configured, the next push to this dedicated branch will start the render. The workflow can also be started from the Actions tab.
