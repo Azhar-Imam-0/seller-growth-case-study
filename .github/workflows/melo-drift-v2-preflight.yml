@@ -36,3 +36,5 @@ jobs:
         run: python melo-drift/local-agent/cloud/preflight_animegen_v2.py
 
 # Updated preflight coverage: AnimeGen I2V plus anime keyframe image Space.
+
+# Preflight now targets the LongCat Avatar 1.5 low-quota speaking-video Space.
