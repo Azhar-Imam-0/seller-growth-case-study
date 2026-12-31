@@ -1,172 +1,156 @@
 import json
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin
 
-from gradio_client import Client
+import httpx
 
-SPACE = "multimodalart/self-forcing"
+SPACE_URL = "https://multimodalart-self-forcing.hf.space"
 OUT = Path("output")
 OUT.mkdir(exist_ok=True)
 TARGET = OUT / "melo_drift_hf_test.mp4"
+RAW = OUT / "melo_drift_stream.bin"
 
-# The endpoint accepts a text prompt. We send a JSON-formatted creative brief
-# containing a natural-language visual prompt plus explicit continuity rules.
 PROMPT_SPEC = {
     "project": "Melo Drift",
-    "sequence": "The Lost Frequency — radio booth apparition reveal",
+    "sequence": "The Lost Frequency — immediate jump-scare hook",
     "format": {
-        "medium": "professional cinematic Japanese anime",
-        "shot_type": "one uninterrupted continuous shot",
-        "motion": "slow controlled camera push-in; subtle natural character movement",
+        "medium": "professional cinematic Japanese anime horror film",
+        "shot_type": "one uninterrupted continuous shot, no cuts",
+        "motion": "sudden violent scare at the opening, then controlled continuous camera movement",
         "frame_rate": 15,
-        "target_visual_quality": "polished anime film look, clean linework, detailed backgrounds, coherent lighting"
+        "quality": "premium theatrical anime, expressive faces, detailed backgrounds, clean linework, dramatic lighting"
+    },
+    "opening_hook": {
+        "first_0_5_seconds": "OPEN ON A TERRIFYING EXTREME CLOSE-UP: a pale female face with wet black hair and unnaturally wide dim-red eyes suddenly SLAMS against the radio-booth glass directly beside Rohan's face. A sharp violent impact and instant visual shock. Rohan's eyes snap wide, pupils contract, mouth opens in a silent scream, and his whole upper body recoils hard in genuine terror. The apparition must be frightening immediately, not slowly revealed.",
+        "next_1_5_seconds": "The camera jolts back with Rohan's recoil but remains in the same continuous shot. The apparition is suddenly gone from the glass. Rohan stares, shaking, then slowly notices the same face standing behind him in the reflection.",
+        "retention_question": "Why is the thing now visible behind him when the booth door is still locked?"
     },
     "character_lock": {
-        "protagonist": "Rohan, a 23-year-old Indian male radio host; messy black hair; charcoal hoodie over a grey T-shirt; matte black over-ear headphones. Keep the exact same face, hairstyle, age, clothes, body proportions and headphones in every frame.",
-        "apparition": "A tall, thin female-shaped shadow with a pale grey face, long wet black hair and faint dim red eyes. Keep the same silhouette, face, hair length and proportions throughout."
+        "protagonist": "Rohan, 23-year-old Indian male radio host, messy black hair, charcoal hoodie over grey T-shirt, matte black headphones. Identical face, hair, age, clothes and anatomy in every frame.",
+        "apparition": "Tall thin female shadow, pale grey face, long wet black hair, dim red eyes, terrifying expression. Identical silhouette and proportions throughout."
     },
-    "environment_lock": "The same cramped late-night Indian radio booth throughout: mixing desk, analogue radio receiver, glass partition, small red ON AIR sign and cool blue night lighting. Do not change room layout or object positions.",
-    "visual_prompt": (
-        "Cinematic hand-drawn Japanese anime horror film scene inside a cramped late-night "
-        "radio booth in India. Rohan, a 23-year-old Indian male radio host with messy black "
-        "hair, charcoal hoodie over a grey T-shirt and matte black headphones, sits frozen "
-        "at the mixing desk. The analogue radio dial slowly turns by itself. Rohan slowly "
-        "turns his eyes and then his head toward the glass partition. In the glass reflection, "
-        "the same tall, thin female-shaped shadow with long wet black hair and faint red eyes "
-        "gradually becomes visible behind him. The apparition remains in the reflection; "
-        "Rohan stays physically consistent and does not transform. Slow smooth camera push-in, "
-        "subtle breathing and eye movement, restrained suspense, cold blue moonlit shadows, "
-        "small red ON AIR sign, detailed painted background, clean anime linework, controlled "
-        "cinematic composition, consistent character design, natural fluid motion."
-    ),
+    "environment_lock": "One cramped late-night Indian radio booth: mixing desk, analogue radio receiver, glass partition, small red ON AIR sign, cool blue night lighting. Fixed room geometry and object positions.",
+    "visual_prompt": "Professional hand-drawn Japanese anime horror. Start instantly with a horrifying jump scare: the pale wet-haired female apparition violently slams her face against the glass inches from Rohan. Her eyes are wide and unnatural. Rohan has an immediate, unmistakable shocked reaction: eyes wide, mouth open, shoulders jerk, body recoils in fear. The camera jolts with him, then steadies without cutting. The apparition vanishes from the glass; in the same reflection, she is now standing directly behind his chair. Rohan remains the same person and does not transform. Terrifying facial acting, strong silhouette, sharp impact composition, cold blue shadows, red ON AIR light, detailed anime backgrounds, fluid coherent movement.",
     "continuity_rules": [
-        "One continuous shot with no cuts, no transitions and no scene changes.",
-        "Preserve identical character identity, face, hair, clothing, anatomy and proportions in every frame.",
-        "Preserve the same booth geometry, lighting direction and object placement in every frame.",
-        "Motion must be gradual and physically plausible; no sudden pose jumps.",
-        "The apparition only emerges in the glass reflection; do not morph Rohan into the apparition.",
-        "No face swapping, melting, warping, duplicate limbs, flicker, jitter or style changes."
+        "Single continuous shot; no cuts, transitions or scene changes.",
+        "The opening scare is sudden and visually shocking within the first half-second.",
+        "Rohan's startled recoil is a clear physical reaction, not a facial morph.",
+        "Preserve exact face, hair, clothes, body proportions and identity in every frame.",
+        "Preserve booth geometry, lighting direction and object placement.",
+        "Apparition remains a separate entity; never morph Rohan into her.",
+        "No melting, warping, identity drift, duplicate limbs, flicker, jitter or style changes."
     ],
-    "negative_prompt": (
-        "morphing, face deformation, identity drift, changing clothes, changing hairstyle, "
-        "body distortion, extra fingers, extra limbs, duplicate characters, flicker, jitter, "
-        "frame glitches, sudden camera cuts, scene transitions, inconsistent background, "
-        "photorealism, 3D CGI, low resolution, blurry, text, captions, subtitles, watermark"
-    ),
-    "audio": "Generate visuals only; sound design and voiceover will be added in post-production."
+    "negative_prompt": "slow intro, gentle reveal, calm expression, weak reaction, morphing, face deformation, identity drift, changing clothes, changing hairstyle, body distortion, extra fingers, extra limbs, duplicate characters, flicker, jitter, frame glitches, camera cuts, scene transitions, inconsistent background, photorealism, 3D CGI, blurry, text, subtitles, watermark",
+    "audio": "Visual generation only. Add a sharp glass impact, bass hit, radio static cut and Rohan's gasp in post-production."
 }
-
 PROMPT = json.dumps(PROMPT_SPEC, ensure_ascii=False, separators=(",", ":"))
-(OUT / "melo_drift_prompt.json").write_text(
-    json.dumps(PROMPT_SPEC, ensure_ascii=False, indent=2), encoding="utf-8"
-)
+(OUT / "melo_drift_prompt.json").write_text(json.dumps(PROMPT_SPEC, ensure_ascii=False, indent=2), encoding="utf-8")
 
-def fail(message: str, code: int = 1) -> None:
-    print(f"ERROR: {message}", flush=True)
-    sys.exit(code)
+def fail(message):
+    print("ERROR:", message, flush=True)
+    sys.exit(1)
 
-def get_video_source(result):
-    # Endpoint schema is (live_stream, generation_status). Never inspect the
-    # HTML status string as if it were a filepath.
-    if not isinstance(result, (tuple, list)) or len(result) < 1:
-        fail(f"Unexpected endpoint result shape: {type(result).__name__}")
-    video_data = result[0]
-    print("Video output payload:", repr(video_data)[:2000], flush=True)
+def call_stream_endpoint():
+    # Use Gradio's raw call/SSE API rather than gradio_client's file postprocessor.
+    # The latter downloads the playlist but not its referenced HLS segments.
+    with httpx.Client(timeout=httpx.Timeout(1800.0, connect=60.0), follow_redirects=True) as client:
+        print("Submitting JSON prompt to the Space API...", flush=True)
+        response = client.post(
+            f"{SPACE_URL}/gradio_api/call/video_generation_handler_streaming",
+            json={"data": [PROMPT, 42, 15]},
+        )
+        response.raise_for_status()
+        event_id = response.json().get("event_id")
+        if not event_id:
+            fail(f"Gradio did not return an event_id: {response.text[:1000]}")
+        print("Generation job accepted:", event_id, flush=True)
 
-    if isinstance(video_data, dict):
-        candidate = video_data.get("path") or video_data.get("video") or video_data.get("url")
-    elif isinstance(video_data, str):
-        candidate = video_data
-    else:
-        candidate = getattr(video_data, "path", None)
+        event_name = None
+        data_lines = []
+        completed_payload = None
+        with client.stream(
+            "GET",
+            f"{SPACE_URL}/gradio_api/call/video_generation_handler_streaming/{event_id}",
+            headers={"Accept": "text/event-stream"},
+        ) as stream:
+            stream.raise_for_status()
+            for line in stream.iter_lines():
+                if not line:
+                    if event_name == "complete" and data_lines:
+                        completed_payload = json.loads("\n".join(data_lines))
+                        break
+                    if event_name == "error":
+                        fail("Gradio generation event returned an error: " + "\n".join(data_lines)[:2000])
+                    event_name, data_lines = None, []
+                    continue
+                if line.startswith("event:"):
+                    event_name = line.split(":", 1)[1].strip()
+                elif line.startswith("data:"):
+                    data_lines.append(line.split(":", 1)[1].strip())
+        if completed_payload is None:
+            fail("The Gradio event stream ended without a complete event.")
+        return completed_payload
 
-    if not isinstance(candidate, str) or not candidate.strip():
-        fail("The Space completed but returned no usable video path.")
-    candidate = candidate.strip()
+def extract_stream_url(payload):
+    if not isinstance(payload, list) or not payload:
+        fail("Unexpected Gradio completion payload: " + repr(payload)[:2000])
+    first = payload[0]
+    media = first.get("video") if isinstance(first, dict) and isinstance(first.get("video"), dict) else first
+    if not isinstance(media, dict):
+        fail("No video metadata in completion payload: " + repr(first)[:2000])
+    url = media.get("url")
+    print("Raw video metadata keys:", sorted(media.keys()), flush=True)
+    if not url:
+        fail("Gradio returned no stream URL. Refusing to retry generation and waste GPU quota. Payload: " + repr(media)[:2000])
+    return urljoin(SPACE_URL + "/", url)
 
-    parsed = urlparse(candidate)
-    if parsed.scheme in ("http", "https"):
-        return candidate
+def download_combined_stream(stream_url):
+    # Gradio exposes a playlist-file route that combines all stream segments
+    # server-side. This avoids the previous missing-local-segment failure.
+    if not stream_url.endswith("playlist.m3u8"):
+        fail("Unexpected Gradio stream URL: " + stream_url)
+    combined_url = stream_url[:-len("playlist.m3u8")] + "playlist-file"
+    print("Retrieving server-combined stream:", combined_url, flush=True)
+    with httpx.stream("GET", combined_url, timeout=httpx.Timeout(300.0, connect=60.0), follow_redirects=True) as response:
+        response.raise_for_status()
+        with RAW.open("wb") as output:
+            for chunk in response.iter_bytes():
+                if chunk:
+                    output.write(chunk)
+    if not RAW.is_file() or RAW.stat().st_size < 10000:
+        fail("Gradio playlist-file endpoint returned an empty or tiny stream.")
+    print("Downloaded combined stream bytes:", RAW.stat().st_size, flush=True)
 
-    path = Path(candidate)
-    if not path.is_file():
-        fail(f"Video playlist/file was not downloaded by Gradio Client: {candidate}")
-    return path
-
-def convert_to_mp4(source):
-    if isinstance(source, str) and source.startswith(("http://", "https://")):
-        input_arg = source
-    else:
-        input_arg = str(source)
-
-    # The Space currently returns a Gradio streaming playlist (playlist.m3u8).
-    # FFmpeg remuxes its H.264 transport-stream segments into a normal MP4.
+def make_mp4():
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
-        "-protocol_whitelist", "file,http,https,tcp,tls,crypto,data",
-        "-allowed_extensions", "ALL",
-        "-i", input_arg,
-        "-map", "0:v:0", "-map", "0:a?",
-        "-c", "copy", "-movflags", "+faststart",
+        "-i", str(RAW), "-map", "0:v:0", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
         str(TARGET),
     ]
-    print("Assembling returned video stream into MP4 with FFmpeg...", flush=True)
-    completed = subprocess.run(command, text=True, capture_output=True)
-    if completed.returncode != 0:
-        print("FFmpeg remux failed; trying H.264 re-encode.", flush=True)
-        fallback = [
-            "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
-            "-protocol_whitelist", "file,http,https,tcp,tls,crypto,data",
-            "-allowed_extensions", "ALL",
-            "-i", input_arg,
-            "-map", "0:v:0", "-map", "0:a?",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-            "-pix_fmt", "yuv420p", "-c:a", "aac",
-            "-movflags", "+faststart", str(TARGET),
-        ]
-        retry = subprocess.run(fallback, text=True, capture_output=True)
-        if retry.returncode != 0:
-            print("FFmpeg stderr:", (retry.stderr or completed.stderr)[-5000:], flush=True)
-            fail("Could not assemble the Gradio stream into MP4.")
-
-print(f"Connecting to Hugging Face Space: {SPACE}", flush=True)
-client = Client(SPACE, verbose=True)
-print("Checking live API schema...", flush=True)
-client.view_api()
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        fail("FFmpeg could not convert the combined stream: " + (result.stderr or "")[-4000:])
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_name,width,height", "-of", "json", str(TARGET)],
+        capture_output=True, text=True,
+    )
+    if probe.returncode:
+        fail("ffprobe could not read the generated MP4: " + probe.stderr[-2000:])
+    metadata = json.loads(probe.stdout)
+    duration = float(metadata.get("format", {}).get("duration", 0))
+    if duration <= 0 or TARGET.stat().st_size < 10000:
+        fail("MP4 validation failed: " + repr(metadata))
+    print("VERIFIED_MP4", json.dumps(metadata), flush=True)
+    print(f"SUCCESS: {TARGET} ({TARGET.stat().st_size} bytes)", flush=True)
 
 started = time.time()
-print("Submitting one short continuous anime-horror test...", flush=True)
-result = client.predict(PROMPT, 42, 15, api_name="/video_generation_handler_streaming")
-print(f"Generation call returned after {time.time() - started:.1f}s", flush=True)
-print("Generation status:", str(result[1])[:1000] if isinstance(result, (tuple, list)) and len(result) > 1 else "not provided", flush=True)
-
-source = get_video_source(result)
-print(f"Returned video source: {source}", flush=True)
-
-if isinstance(source, Path) and source.suffix.lower() in (".mp4", ".m4v"):
-    shutil.copy2(source, TARGET)
-else:
-    convert_to_mp4(source)
-
-if not TARGET.is_file() or TARGET.stat().st_size < 10000:
-    fail("MP4 missing or unexpectedly small; refusing to mark the test successful.")
-
-probe = subprocess.run(
-    [
-        "ffprobe", "-v", "error",
-        "-show_entries", "format=duration,size:stream=codec_name,width,height",
-        "-of", "json", str(TARGET),
-    ],
-    check=True, capture_output=True, text=True,
-)
-metadata = json.loads(probe.stdout)
-duration = float(metadata.get("format", {}).get("duration", 0))
-if duration <= 0:
-    fail("ffprobe could not confirm a positive video duration.")
-
-print("VERIFIED_MP4", json.dumps(metadata), flush=True)
-print(f"SUCCESS: {TARGET} ({TARGET.stat().st_size} bytes)", flush=True)
+payload = call_stream_endpoint()
+print(f"Generation and stream completion returned after {time.time() - started:.1f}s", flush=True)
+stream_url = extract_stream_url(payload)
+download_combined_stream(stream_url)
+make_mp4()
