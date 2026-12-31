@@ -1,0 +1,3 @@
+# Core agent uses Python standard library only.
+# Optional browser automation can be installed in a later milestone:
+# playwright
