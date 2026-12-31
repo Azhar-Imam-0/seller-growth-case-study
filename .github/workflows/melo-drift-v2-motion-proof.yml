@@ -1,0 +1,49 @@
+name: Melo Drift V2 — Anime motion proof
+
+on:
+  push:
+    branches:
+      - melo-drift/local-video-agent
+    paths:
+      - "melo-drift/local-agent/cloud/run_animegen_motion_proof.py"
+      - ".github/workflows/melo-drift-v2-motion-proof.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: melo-drift-v2-motion-proof
+  cancel-in-progress: false
+
+jobs:
+  motion-proof:
+    name: Render one reference-conditioned portrait anime shot
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: melo-drift/local-video-agent
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install client and quota dependencies
+        run: |
+          python -m pip install gradio_client huggingface_hub requests
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Generate one controlled AnimeGen shot
+        env:
+          HF_TOKEN: ${{ secrets.AI_YOUTUBE_VIDEO_GENERATION }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python melo-drift/local-agent/cloud/run_animegen_motion_proof.py
+      - name: Upload validated motion proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: melo-drift-v2-animegen-motion-proof
+          path: proof/
+          if-no-files-found: warn
+          retention-days: 7
