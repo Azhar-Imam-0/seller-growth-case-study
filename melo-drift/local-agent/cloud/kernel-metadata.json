@@ -1,0 +1,10 @@
+{
+  "id": "azharofficial00/melo-drift-wan21-test",
+  "title": "Melo Drift — Wan2.1 Short Anime Horror Test",
+  "code_file": "kaggle_wan21_test.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true"
+}
