@@ -34,3 +34,5 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.AI_YOUTUBE_VIDEO_GENERATION }}
         run: python melo-drift/local-agent/cloud/preflight_animegen_v2.py
+
+# Updated preflight coverage: AnimeGen I2V plus anime keyframe image Space.
