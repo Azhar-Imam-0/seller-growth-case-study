@@ -13,17 +13,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: melo-drift-kaggle-render
-  cancel-in-progress: true
+  group: melo-drift-kaggle-submit
+  cancel-in-progress: false
 
 jobs:
-  render:
-    name: Submit and monitor Kaggle notebook
+  submit:
+    name: Submit notebook to Kaggle
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-      KERNEL_ID: azharofficial00/melo-drift-wan21-test
     steps:
       - name: Check out dedicated Melo Drift branch
         uses: actions/checkout@v4
@@ -35,24 +34,19 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$KAGGLE_API_TOKEN" ]]; then
-            echo "::notice::Kaggle credentials are not configured. Add KAGGLE_API_TOKEN under repository Settings → Secrets and variables → Actions, then push a change to melo-drift/local-agent or run this workflow manually."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "::error::KAGGLE_API_TOKEN is missing from repository Actions secrets."
+            exit 1
           fi
 
       - name: Set up Python
-        if: steps.auth.outputs.ready == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install Kaggle CLI
-        if: steps.auth.outputs.ready == 'true'
         run: python -m pip install --upgrade kaggle
 
       - name: Validate notebook and metadata
-        if: steps.auth.outputs.ready == 'true'
         shell: bash
         run: |
           python - <<'PY'
@@ -68,46 +62,10 @@ jobs:
           PY
 
       - name: Submit notebook to Kaggle
-        if: steps.auth.outputs.ready == 'true'
         working-directory: melo-drift/local-agent/cloud
         run: kaggle kernels push -p .
 
-      - name: Wait for Kaggle execution (10-minute hard limit)
-        if: steps.auth.outputs.ready == 'true'
-        shell: bash
+      - name: Confirm asynchronous handoff
         run: |
-          set +e
-          for attempt in $(seq 1 20); do
-            echo "Kaggle status check $attempt/20 at $(date -u +%H:%M:%S UTC)"
-            status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
-            code=$?
-            echo "$status"
-            if [[ $code -ne 0 ]]; then
-              echo "::warning::Could not read Kaggle status (attempt $attempt/20)."
-            elif echo "$status" | grep -Eqi 'complete|success'; then
-              echo "Kaggle notebook completed."
-              exit 0
-            elif echo "$status" | grep -Eqi 'error|failed|cancelled'; then
-              echo "::error::Kaggle notebook reported a failure."
-              exit 1
-            fi
-            sleep 30
-          done
-          echo "::error::Kaggle did not finish within the 10-minute execution window. Stop here instead of waiting hours."
-          exit 1
-
-      - name: Download Kaggle outputs
-        if: steps.auth.outputs.ready == 'true'
-        run: |
-          mkdir -p artifacts
-          kaggle kernels output "$KERNEL_ID" -p artifacts
-          test -n "$(find artifacts -type f -print -quit)" || { echo "No output files were returned by Kaggle."; exit 1; }
-
-      - name: Preserve render as workflow artifact
-        if: always() && steps.auth.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: melo-drift-kaggle-output
-          path: artifacts/
-          if-no-files-found: warn
-          retention-days: 7
+          echo "Notebook submitted. Kaggle execution continues independently of this GitHub job."
+          echo "The scheduled monitor workflow will collect the output when Kaggle completes."
