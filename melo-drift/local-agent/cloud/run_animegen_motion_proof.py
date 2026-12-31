@@ -1,6 +1,8 @@
 import json, os, subprocess, zipfile, traceback, urllib.parse
 from pathlib import Path
 import requests
+import av
+import imageio_ffmpeg
 from huggingface_hub import HfApi
 
 REPO = "Azhar-Imam-0/seller-growth-case-study"
@@ -12,7 +14,10 @@ OUT = Path("proof")
 OUT.mkdir(exist_ok=True)
 HEADERS = {"Authorization": f"Bearer {TOKEN}"}
 
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+
 def run(cmd):
+    cmd = [FFMPEG if x == "ffmpeg" else x for x in cmd]
     print("+", " ".join(map(str, cmd)), flush=True)
     subprocess.run(cmd, check=True)
 
@@ -120,14 +125,14 @@ def main():
     run(["ffmpeg","-y","-i",str(raw_video),"-an","-vf",
          "scale=576:1024:force_original_aspect_ratio=decrease,pad=576:1024:(ow-iw)/2:(oh-ih)/2,setsar=1",
          "-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(final)])
-    probe = subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_name,width,height","-of","json",str(final)],text=True)
-    print("FFPROBE=" + probe, flush=True)
-    data=json.loads(probe)
-    v=next(s for s in data["streams"] if s.get("codec_name")=="h264")
-    duration=float(data["format"]["duration"])
-    if v.get("width") != 576 or v.get("height") != 1024 or duration < 1:
+    container = av.open(str(final))
+    v = next(s for s in container.streams if s.type == "video")
+    duration = float(container.duration / av.time_base) if container.duration else float(v.duration * v.time_base)
+    details = {"codec": v.codec_context.name, "width": v.width, "height": v.height, "duration": duration}
+    print("VIDEO_VALIDATION=" + json.dumps(details), flush=True)
+    if v.width != 576 or v.height != 1024 or duration < 1 or v.codec_context.name != "h264":
         raise RuntimeError("Motion proof failed MP4 validation.")
-    print(f"PROOF_VALIDATED duration={duration:.3f}s size={v['width']}x{v['height']}", flush=True)
+    print(f"PROOF_VALIDATED duration={duration:.3f}s size={v.width}x{v.height}", flush=True)
     print("ZERO_GPU_SECONDS_AFTER=" + str(quota_remaining()), flush=True)
 
 if __name__ == "__main__":
