@@ -8,6 +8,7 @@ SHOTS = ROOT / "shots"
 ROOT.mkdir(parents=True, exist_ok=True)
 SHOTS.mkdir(parents=True, exist_ok=True)
 FPS = 15
+HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 SHOT_SECONDS = 5
 SHOT_COUNT = 8
 TARGET_SECONDS = 40
@@ -39,12 +40,13 @@ def run(cmd, label):
         raise RuntimeError(f"{label} failed:\n{(p.stderr or '')[-5000:]}")
     return p
 
-def generate_one(index, scene):
+def generate_one_once(index, scene):
     prompt = STYLE + CHARACTER + BUS + ENTITY + f" Story shot {index+1} of 8, part of one continuous 40-second horror short titled THE LAST PASSENGER. " + scene
     with httpx.Client(timeout=httpx.Timeout(900, connect=45), follow_redirects=True) as client:
         print(f"SHOT {index+1}/{SHOT_COUNT}: submitting generation", flush=True)
+        headers = {"Authorization": f"Bearer {HF_TOKEN}"} if HF_TOKEN else {}
         r = client.post(f"{SPACE_URL}/gradio_api/call/video_generation_handler_streaming",
-                        json={"data": [prompt, 20261231 + index * 97, FPS]})
+                        json={"data": [prompt, 20261231 + index * 97, FPS]}, headers=headers)
         r.raise_for_status()
         event_id = r.json().get("event_id")
         if not event_id:
@@ -52,14 +54,19 @@ def generate_one(index, scene):
         completed = None
         event_name, data_lines = None, []
         with client.stream("GET", f"{SPACE_URL}/gradio_api/call/video_generation_handler_streaming/{event_id}",
-                           headers={"Accept":"text/event-stream"}) as stream:
+                           headers={**headers, "Accept":"text/event-stream"}) as stream:
             stream.raise_for_status()
             for line in stream.iter_lines():
                 if not line:
                     if event_name == "complete" and data_lines:
                         completed = json.loads("\n".join(data_lines)); break
                     if event_name == "error":
-                        raise RuntimeError("Generation failed: " + "\n".join(data_lines)[:2000])
+                        payload = "\n".join(data_lines)[:4000]
+                        print(f"HF SSE ERROR shot={index+1} event_id={event_id} payload={payload!r}", file=sys.stderr, flush=True)
+                        low = payload.lower()
+                        if any(term in low for term in ("quota", "exceeded", "unauthenticated", "sign in", "unauthorized", "401", "403")):
+                            raise RuntimeError(f"HF_AUTH_OR_QUOTA_ERROR shot={index+1} event_id={event_id}: {payload}")
+                        raise RuntimeError(f"HF_TRANSIENT_GENERATION_ERROR shot={index+1} event_id={event_id}: {payload}")
                     event_name, data_lines = None, []
                     continue
                 if line.startswith("event:"): event_name = line.split(":",1)[1].strip()
@@ -79,6 +86,70 @@ def generate_one(index, scene):
     run(cmd, f"download/encode shot {index+1}")
     print(f"SHOT {index+1} SAVED: {out.stat().st_size} bytes", flush=True)
     return out
+
+
+def valid_shot(path):
+    if not path.exists() or path.stat().st_size < 100_000:
+        return False
+    p = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "format=duration:stream=codec_type", "-of", "json", str(path)],
+                       text=True, capture_output=True)
+    if p.returncode:
+        return False
+    try:
+        meta = json.loads(p.stdout)
+        duration = float(meta.get("format", {}).get("duration", 0))
+        return 4.5 <= duration <= 5.5 and any(x.get("codec_type") == "video" for x in meta.get("streams", []))
+    except Exception:
+        return False
+
+def generate_one(index, scene):
+    out = SHOTS / f"shot_{index+1:02d}.mp4"
+    if valid_shot(out):
+        print(f"SHOT {index+1}/{SHOT_COUNT}: reusing validated cached clip ({out.stat().st_size} bytes)", flush=True)
+        return out
+    if out.exists():
+        out.unlink()
+    delays = (10, 20, 40)
+    for attempt, delay in enumerate(delays, start=1):
+        try:
+            print(f"SHOT {index+1}/{SHOT_COUNT}: attempt {attempt}/{len(delays)}", flush=True)
+            return generate_one_once(index, scene)
+        except Exception as exc:
+            message = str(exc)
+            print(f"SHOT {index+1} ATTEMPT {attempt} FAILED: {message}", file=sys.stderr, flush=True)
+            if "HF_AUTH_OR_QUOTA_ERROR" in message:
+                raise
+            if attempt == len(delays):
+                raise RuntimeError(f"Shot {index+1} failed after {len(delays)} attempts. Last error: {message}") from exc
+            print(f"Retrying shot {index+1} after {delay}s; previously completed clips will be retained.", flush=True)
+            time.sleep(delay)
+
+def check_hf_access():
+    if not HF_TOKEN:
+        raise RuntimeError(
+            "HF_TOKEN secret is missing. Add a Hugging Face User Access Token as a GitHub Actions "
+            "repository secret named HF_TOKEN, then rerun. No anonymous/shared GPU request was sent."
+        )
+    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
+    with httpx.Client(timeout=30, follow_redirects=True, headers=headers) as client:
+        who = client.get("https://huggingface.co/api/whoami-v2")
+        if who.status_code in (401, 403):
+            raise RuntimeError(f"HF_TOKEN authentication failed ({who.status_code}). Create a valid read token.")
+        who.raise_for_status()
+    print("Hugging Face token authentication: OK", flush=True)
+    try:
+        from huggingface_hub import HfApi
+        quota = HfApi(token=HF_TOKEN).get_zero_gpu_quota()
+        remaining = getattr(quota, "remaining", None)
+        resets = getattr(quota, "resets_at", None)
+        print(f"ZeroGPU quota preflight: remaining={remaining} GPU-seconds; resets_at={resets}", flush=True)
+        if remaining is not None and remaining < 60:
+            raise RuntimeError(f"HF_AUTH_OR_QUOTA_ERROR: only {remaining} ZeroGPU seconds remain; wait until {resets}.")
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        print(f"ZeroGPU quota endpoint unavailable for this token (continuing with authenticated requests): {exc}", file=sys.stderr, flush=True)
 
 def make_audio():
     # Build original 40s horror score and event SFX with deterministic synthesis.
@@ -159,6 +230,7 @@ def assemble(shots):
     print("OUTPUT:",final,final.stat().st_size,"bytes",flush=True)
 
 def main():
+    check_hf_access()
     shots=[]
     for i,scene in enumerate(SCENES):
         shots.append(generate_one(i,scene))
