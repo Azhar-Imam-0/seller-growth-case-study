@@ -19,7 +19,7 @@ BUS = ("The same old blue-and-cream Indian intercity bus, same driver's cabin an
 ENTITY = ("The same supernatural child: small child in a soaked yellow raincoat, pale grey face, long wet black hair, "
           "unnaturally dark eyes, disturbing stillness. Keep design and proportions identical. ")
 STYLE = ("Premium theatrical hand-drawn Japanese anime horror, detailed painted backgrounds, expressive cinematic facial acting, "
-         "smooth coherent motion, dramatic composition, controlled camera movement, high contrast lighting, 16:9 landscape. "
+         "smooth coherent motion, dramatic composition, controlled camera movement, high contrast lighting, vertical 9:16 portrait framing, keep all important faces and action centered in the narrow central safe area, close and medium shots, avoid wide establishing compositions. "
          "No morphing, no face drift, no extra limbs, no duplicate people, no flicker, no jitter, no melting, no style shifts, "
          "no random location changes, no gore, no text, no subtitles, no watermark. ")
 
@@ -94,7 +94,7 @@ def generate_one_once(index, scene):
     out = SHOTS / f"shot_{index+1:02d}.mp4"
     cmd = ["ffmpeg","-hide_banner","-loglevel","error","-y","-user_agent","Mozilla/5.0 MeloDrift/1.0",
            "-protocol_whitelist","file,http,https,tcp,tls,crypto,data","-allowed_extensions","ALL",
-           "-i",str(stream_url),"-t",str(SHOT_SECONDS),"-an","-vf","scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+           "-i",str(stream_url),"-t",str(SHOT_SECONDS),"-an","-vf","scale=1280:2276:force_original_aspect_ratio=increase,crop=1280:2276,scale=720:1280",
            "-r",str(FPS),"-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-an",str(out)]
     run(cmd, f"download/encode shot {index+1}")
     print(f"SHOT {index+1} SAVED: {out.stat().st_size} bytes", flush=True)
@@ -213,7 +213,7 @@ def make_voice():
             "तभी पीछे से किसी बच्चे ने फुसफुसाया... ड्राइवर साहब, मेरी सीट तो आपके पीछे है। "
             "अरुण ने आईने में देखा। ड्राइवर की सीट खाली थी। लेकिन वह खुद वहीं बैठा था।")
     run([sys.executable,"-m","pip","install","-q","edge-tts"],"install Hindi voice")
-    run([sys.executable,"-m","edge_tts","--voice","hi-IN-SwaraNeural","--rate=-8%","--text",text,
+    run([sys.executable,"-m","edge_tts","--voice","hi-IN-MadhurNeural","--rate=-18%","--pitch=-12Hz","--text",text,
          "--write-media",str(ROOT/"narration.mp3")],"Hindi neural narration")
 
 def assemble(shots):
@@ -222,6 +222,7 @@ def assemble(shots):
     silent = ROOT/"picture.mp4"
     run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),
          "-t","40","-an","-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p",
+         "-vf","scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280",
          "-r",str(FPS),"-movflags","+faststart",str(silent)],"join visual shots")
     voice = ROOT/"narration.mp3"
     score = ROOT/"score.wav"
@@ -238,6 +239,8 @@ def assemble(shots):
     streams=meta.get("streams",[])
     if abs(float(meta.get("format",{}).get("duration",0))-40)>0.25: raise RuntimeError("Final video is not 40 seconds: "+str(meta))
     if not any(x.get("codec_type")=="audio" for x in streams): raise RuntimeError("Final MP4 has no audio stream.")
+    video = next((x for x in streams if x.get("codec_type")=="video"), {})
+    if (video.get("width"), video.get("height")) != (720,1280): raise RuntimeError("Final video is not portrait 9:16: "+str(video))
     (ROOT/"validation.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
     print("FINAL VERIFIED:",json.dumps(meta),flush=True)
     print("OUTPUT:",final,final.stat().st_size,"bytes",flush=True)
