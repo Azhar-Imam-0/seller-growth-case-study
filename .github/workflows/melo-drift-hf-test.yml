@@ -39,8 +39,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
+      - name: Restore previously generated shots
+        uses: actions/cache/restore@v4
+        with:
+          path: output/melo_drift_last_passenger/shots
+          key: melo-drift-shots-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            melo-drift-shots-
+
       - name: Generate eight connected anime horror shots, Hindi narration and original sound design
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python melo-drift/local-agent/cloud/produce_last_passenger_40s.py
+
+      - name: Save completed and partial shots for resume
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: output/melo_drift_last_passenger/shots
+          key: melo-drift-shots-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload completed 40-second MP4
         if: success()
