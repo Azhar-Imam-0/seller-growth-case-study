@@ -35,7 +35,8 @@ jobs:
       - name: Install free tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install httpx edge-tts
+          python -m pip install httpx edge-tts huggingface_hub
+          python -m py_compile melo-drift/local-agent/cloud/produce_last_passenger_40s.py
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
