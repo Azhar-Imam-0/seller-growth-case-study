@@ -66,6 +66,19 @@ def generate_one_once(index, scene):
                         low = payload.lower()
                         if any(term in low for term in ("quota", "exceeded", "unauthenticated", "sign in", "unauthorized", "401", "403")):
                             raise RuntimeError(f"HF_AUTH_OR_QUOTA_ERROR shot={index+1} event_id={event_id}: {payload}")
+                        if payload.strip() == "null" and HF_TOKEN:
+                            try:
+                                from huggingface_hub import HfApi
+                                q = HfApi(token=HF_TOKEN).get_zero_gpu_quota()
+                                left = getattr(q, "remaining", None)
+                                reset = getattr(q, "resets_at", None)
+                                print(f"Quota check after opaque HF error: remaining={left}; resets_at={reset}", flush=True)
+                                if left is not None and left < 60:
+                                    raise RuntimeError(f"HF_AUTH_OR_QUOTA_ERROR: quota below 60 GPU-seconds ({left} left; resets at {reset}).")
+                            except RuntimeError:
+                                raise
+                            except Exception as quota_exc:
+                                print(f"Could not classify opaque HF error from quota endpoint: {quota_exc}", file=sys.stderr, flush=True)
                         raise RuntimeError(f"HF_TRANSIENT_GENERATION_ERROR shot={index+1} event_id={event_id}: {payload}")
                     event_name, data_lines = None, []
                     continue
