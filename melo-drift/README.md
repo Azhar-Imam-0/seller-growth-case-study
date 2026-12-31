@@ -16,4 +16,6 @@ This project lives in its own directory so the existing Seller Growth Case Study
 Story: **The Lost Frequency**
 Status: selected Pexels assets; footage download, rendering, narration, and upload are still pending.
 
-See the project application and automation code in this directory.
+The GitHub Actions render workflow is configured to run on project-file changes or manual dispatch. It creates a reviewable Pexels live-action MP4 artifact only; it does not publish to YouTube or claim anime visuals.
+
+See [production status](PRODUCTION_STATUS.md) and the render script in `scripts/`.
