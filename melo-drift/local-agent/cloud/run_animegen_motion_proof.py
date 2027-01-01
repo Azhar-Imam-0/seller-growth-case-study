@@ -7,7 +7,7 @@ from huggingface_hub import HfApi
 
 REPO = "Azhar-Imam-0/seller-growth-case-study"
 ARTIFACT_ID = "18343229276"
-SPACE_BASE = "https://aidealab-animegen-i2v.hf.space"
+SPACE_BASE = "https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space"
 TOKEN = os.environ["HF_TOKEN"]
 GH_TOKEN = os.environ["GITHUB_TOKEN"]
 OUT = Path("proof")
@@ -28,8 +28,8 @@ def quota_remaining():
 def main():
     before = quota_remaining()
     print(f"ZERO_GPU_SECONDS_BEFORE={before:.2f}", flush=True)
-    if before < 90:
-        raise RuntimeError("Not enough verified ZeroGPU quota for one controlled motion proof.")
+    if before < 54:
+        raise RuntimeError("Not enough verified ZeroGPU quota for one 3.5s Wan2.2 proof (54s minimum).")
 
     url = f"https://api.github.com/repos/{REPO}/actions/artifacts/{ARTIFACT_ID}/zip"
     r = requests.get(url, headers={"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json"}, timeout=90)
@@ -71,7 +71,7 @@ def main():
     file_path = uploaded[0] if isinstance(uploaded, list) else uploaded
     payload = {"data": [
         {"path": file_path, "meta": {"_type": "gradio.FileData"}},
-        prompt, negative
+        prompt, 4, negative, 3.5, 1.0, 1.0, 42, False
     ]}
     start = requests.post(SPACE_BASE + "/gradio_api/call/generate_video",
                           headers={**HEADERS, "Content-Type":"application/json"},
@@ -97,7 +97,7 @@ def main():
                     continue
                 outputs.append(parsed)
                 if isinstance(parsed, dict) and parsed.get("error"):
-                    raise RuntimeError("AnimeGen Space returned error: " + json.dumps(parsed))
+                    raise RuntimeError("Wan2.2 Space returned error: " + json.dumps(parsed))
                 if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict) and parsed[0].get("error"):
                     raise RuntimeError("AnimeGen Space returned error: " + json.dumps(parsed))
     (OUT / "gradio_result.json").write_text(json.dumps(outputs, ensure_ascii=False, indent=2))
@@ -115,7 +115,7 @@ def main():
     elif remote_path:
         download_url = SPACE_BASE + "/gradio_api/file=" + urllib.parse.quote(remote_path, safe="/")
     else:
-        raise RuntimeError("AnimeGen output has no downloadable URL/path: " + repr(final_data))
+        raise RuntimeError("Wan2.2 output has no downloadable URL/path: " + repr(final_data))
     video = requests.get(download_url, headers=HEADERS, timeout=120)
     video.raise_for_status()
     raw_video = OUT / "animegen_raw.mp4"
@@ -131,7 +131,7 @@ def main():
     print("VIDEO_VALIDATION=" + json.dumps(details), flush=True)
     if v.width != 576 or v.height != 1024 or duration < 1 or v.codec_context.name != "h264":
         raise RuntimeError("Motion proof failed MP4 validation.")
-    print(f"PROOF_VALIDATED duration={duration:.3f}s size={v.width}x{v.height}", flush=True)
+    print(f"WAN22_PROOF_VALIDATED duration={duration:.3f}s size={v.width}x{v.height}", flush=True)
     print("ZERO_GPU_SECONDS_AFTER=" + str(quota_remaining()), flush=True)
 
 if __name__ == "__main__":
