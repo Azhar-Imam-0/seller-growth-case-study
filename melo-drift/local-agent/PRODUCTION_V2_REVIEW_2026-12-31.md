@@ -99,3 +99,13 @@ A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible moveme
 - No V2 animation or lip-sync proof has passed. The earlier 40-second landscape video remains rejected.
 - Preserve the ₹0 constraint and the 9:16 / direct-to-camera / male Hindi speech requirements.
 - Pause GPU inference until a new public endpoint is verified to return a test video with the current free quota and without undocumented external secrets.
+
+
+## 2027-01-01 candidate review — official Wan2.2 S2V public Space
+- Space: https://huggingface.co/spaces/Wan-AI/Wan2.2-S2V
+- The Space is currently marked Running and its source exposes image + audio input and 480P/720P output. This directly targets the user's requirement that the on-screen character speaks the supplied Hindi audio.
+- Important implementation finding: this is **not a free ZeroGPU inference worker**. Its app imports DashScope, reads `DASHSCOPE_API_KEY` from the Space owner's environment, uploads the image/audio to Alibaba OSS, and submits a `wan2.2-s2v` task to the DashScope video-synthesis API. The Space owner must have a working DashScope key and usable balance/quota. The public UI does not remove that dependency.
+- The public interface offers no prompt control in the app's `predict` function; the style is fixed to `speech`. It is therefore a talking-character close-up candidate, not a cinematic anime action generator and not a full-scene horror route.
+- It may be zero-cost to this user only while the Space operator's own API key and allowance remain available. There is no evidence yet that the operator's key is configured, that a public request succeeds, or that the output retains stylized anime identity.
+- Decision: **not qualified for production or GPU submission yet**. Do not call the inference endpoint until a no-generation API/config check confirms the public Space is callable and the owner-side service is not obviously disabled. Even if it works, only a short speaking-close-up proof is in scope; final compositing remains separate.
+- Source reviewed: https://huggingface.co/spaces/Wan-AI/Wan2.2-S2V/blob/main/app.py (lines 112-174, 204-248). The implementation dependency is DashScope, not the user's Hugging Face ZeroGPU quota.
