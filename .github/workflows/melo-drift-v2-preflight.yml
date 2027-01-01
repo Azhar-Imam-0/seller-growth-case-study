@@ -32,5 +32,5 @@ jobs:
         run: python -m pip install httpx huggingface_hub
       - name: Check auth, Space status, Gradio API and ZeroGPU quota (no inference)
         env:
-          HF_TOKEN: \${{ secrets.AI_YOUTUBE_VIDEO_GENERATION }}
+          HF_TOKEN: ${{ secrets.AI_YOUTUBE_VIDEO_GENERATION }}
         run: python melo-drift/local-agent/cloud/preflight_animegen_v2.py
