@@ -109,3 +109,21 @@ A 3–5 second 9:16 MP4 must show the same Arjun design, coherent visible moveme
 - It may be zero-cost to this user only while the Space operator's own API key and allowance remain available. There is no evidence yet that the operator's key is configured, that a public request succeeds, or that the output retains stylized anime identity.
 - Decision: **not qualified for production or GPU submission yet**. Do not call the inference endpoint until a no-generation API/config check confirms the public Space is callable and the owner-side service is not obviously disabled. Even if it works, only a short speaking-close-up proof is in scope; final compositing remains separate.
 - Source reviewed: https://huggingface.co/spaces/Wan-AI/Wan2.2-S2V/blob/main/app.py (lines 112-174, 204-248). The implementation dependency is DashScope, not the user's Hugging Face ZeroGPU quota.
+
+
+## 2027-01-01 candidate review — Wan2.2 fast I2V ZeroGPU
+- Space: https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster
+- Live Space status checked: Running on Zero.
+- Source: Wan-AI/Wan2.2-I2V-A14B-Diffusers, FP8 quantization, AOTI compilation and Lightx2v I2V LoRA; supports 4–8 step fast generation.
+- Source code accepts a reference image and motion prompt, outputs MP4 at 16 fps, and supports 8–80 frames. It preserves portrait aspect ratio within a maximum 480x832 image.
+- The GPU decorator dynamically estimates reservation from image size, frame count and step count. For a 480x832 portrait, 3.5-second clip and 4 steps, source formula estimates about 34 GPU-seconds. This is a calculation from source, not a measured run.
+- This is a new route, separate from the failed AnimeGen I2V Space. It is general Wan2.2 I2V, not anime-specialized and does not generate speech/lip-sync. It is suitable only for one short motion proof, not the full episode.
+- No inference has been submitted.
+
+### 2027-01-01 no-GPU preflight result
+- Workflow: https://github.com/Azhar-Imam-0/seller-growth-case-study/actions/runs/53072222123
+- The no-GPU preflight failed at Hugging Face authentication: `GET https://huggingface.co/api/whoami-v2` returned HTTP 401 Unauthorized.
+- It did not reach the Space API/quota checks and did not submit any inference request.
+- The Actions secret `AI_YOUTUBE_VIDEO_GENERATION` therefore currently does not provide a token accepted by Hugging Face (possibly expired, revoked, replaced, or misconfigured). Do not print or paste the token into chat.
+- Next blocker removal: replace that GitHub Actions secret with a valid Hugging Face access token that has permission to read the account and use ZeroGPU, then rerun only the no-GPU preflight. Do not attempt inference until preflight confirms the live remaining quota is at least 54 seconds (estimated ~34s reservation plus 20s margin).
+- The previous recorded 117.110517 GPU-seconds and reset timestamp are historical only; current quota is unknown until the token works.
