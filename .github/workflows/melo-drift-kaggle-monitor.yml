@@ -3,6 +3,11 @@ name: Melo Drift — Kaggle Render Monitor
 on:
   schedule:
     - cron: "*/5 * * * *"
+  push:
+    branches:
+      - melo-drift/local-video-agent
+    paths:
+      - ".github/workflows/melo-drift-kaggle-monitor.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,9 +19,9 @@ concurrency:
 
 jobs:
   monitor:
-    name: Check Kaggle and collect completed render
+    name: Wait for Kaggle and collect verified render
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 300
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KERNEL_ID: azharofficial00/melo-drift-wan21-test
@@ -28,7 +33,7 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Python
+      - name: Set up Python and media tools
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -36,47 +41,51 @@ jobs:
       - name: Install Kaggle CLI
         run: python -m pip install --upgrade kaggle
 
-      - name: Check Kaggle execution status
+      - name: Wait for Kaggle execution
         id: state
         shell: bash
         run: |
-          set +e
-          status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
-          code=$?
-          echo "$status"
-          if [[ $code -ne 0 ]]; then
-            echo "finished=false" >> "$GITHUB_OUTPUT"
-            echo "failed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Kaggle status is not available yet; the next scheduled check will retry."
-          elif echo "$status" | grep -Eqi 'complete|success'; then
-            echo "finished=true" >> "$GITHUB_OUTPUT"
-            echo "failed=false" >> "$GITHUB_OUTPUT"
-          elif echo "$status" | grep -Eqi 'error|failed|cancelled'; then
-            echo "finished=false" >> "$GITHUB_OUTPUT"
-            echo "failed=true" >> "$GITHUB_OUTPUT"
-            echo "::error::Kaggle reported a failed execution."
-          else
-            echo "finished=false" >> "$GITHUB_OUTPUT"
-            echo "failed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Kaggle is still running. This monitor exits quickly; the next scheduled check will retry."
-          fi
-
-      - name: Stop on Kaggle execution failure
-        if: steps.state.outputs.failed == 'true'
-        run: exit 1
+          set -u
+          for attempt in $(seq 1 60); do
+            echo "Kaggle status check $attempt/60"
+            status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+            code=$?
+            echo "$status"
+            if [[ $code -eq 0 ]] && echo "$status" | grep -Eqi 'complete|success'; then
+              echo "finished=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ $code -eq 0 ]] && echo "$status" | grep -Eqi 'error|failed|cancelled'; then
+              echo "::error::Kaggle reported a failed execution."
+              exit 1
+            fi
+            sleep 300
+          done
+          echo "::error::Timed out after 5 hours waiting for Kaggle."
+          exit 1
 
       - name: Download completed Kaggle outputs
         if: steps.state.outputs.finished == 'true'
         run: |
           mkdir -p artifacts
           kaggle kernels output "$KERNEL_ID" -p artifacts
-          test -n "$(find artifacts -type f -print -quit)" || { echo "No output files were returned by Kaggle."; exit 1; }
+          VIDEO="$(find artifacts -type f -iname '*.mp4' -print -quit)"
+          test -n "$VIDEO" || { echo "::error::Kaggle completed but returned no MP4."; find artifacts -maxdepth 5 -type f -print; exit 1; }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,width,height -of json "$VIDEO" | tee artifacts/validation.json
+          ffmpeg -v error -i "$VIDEO" -f null -
+          DURATION="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$VIDEO")"
+          awk -v d="$DURATION" 'BEGIN { if (d < 49.5 || d > 50.5) exit 1 }' || { echo "::error::MP4 duration outside expected 50-second range: $DURATION"; exit 1; }
+          echo "Verified MP4: $VIDEO"
+          echo "Duration: $DURATION seconds"
+          echo "Decode check: PASS"
 
-      - name: Preserve completed render
+      - name: Preserve verified review render
         if: steps.state.outputs.finished == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: melo-drift-kaggle-output
+          name: melo-drift-the-thirteenth-knock-review
           path: artifacts/
           if-no-files-found: error
           retention-days: 7
